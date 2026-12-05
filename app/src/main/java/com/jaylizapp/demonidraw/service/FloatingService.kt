@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import com.jaylizapp.demonidraw.R
 import com.jaylizapp.demonidraw.data.AppDatabase
 import com.jaylizapp.demonidraw.util.GestureManager
+import com.jaylizapp.demonidraw.util.GridOverlayView
 import com.jaylizapp.demonidraw.util.HybridEngine
 import com.jaylizapp.demonidraw.util.ShellUtils
 import kotlinx.coroutines.CoroutineScope
@@ -157,23 +158,39 @@ class FloatingService : Service(), GestureOverlayView.OnGesturePerformedListener
         windowManager.addView(floatingTrigger, params)
     }
 
+    private lateinit var overlayContainer: android.widget.FrameLayout
+
     private fun createGestureOverlay() {
+        overlayContainer = android.widget.FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.argb(50, 0, 0, 0))
+        }
+
+        val gridOverlay = GridOverlayView(this)
+        overlayContainer.addView(gridOverlay, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
         gestureOverlay = GestureOverlayView(this).apply {
             gestureColor = Color.YELLOW
             uncertainGestureColor = Color.argb(100, 255, 255, 0)
             gestureStrokeWidth = 20f
             orientation = GestureOverlayView.ORIENTATION_HORIZONTAL
             isEventsInterceptionEnabled = true
-            setBackgroundColor(Color.argb(100, 0, 0, 0))
+            setBackgroundColor(Color.TRANSPARENT)
             addOnGesturePerformedListener(this@FloatingService)
-            visibility = View.GONE
         }
+
+        overlayContainer.addView(gestureOverlay, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        ))
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // Quitamos el forzado de orientación aquí para evitar el giro de la interfaz
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -187,27 +204,27 @@ class FloatingService : Service(), GestureOverlayView.OnGesturePerformedListener
             }
         })
         
-        gestureOverlay.setOnTouchListener { _, event ->
+        overlayContainer.setOnTouchListener { v, event ->
             overlayDetector.onTouchEvent(event)
+            v.performClick()
             false 
         }
 
-        windowManager.addView(gestureOverlay, params)
+        windowManager.addView(overlayContainer, params)
     }
 
     private fun showPizarra() {
-        gestureOverlay.visibility = View.VISIBLE
-        val params = gestureOverlay.layoutParams as WindowManager.LayoutParams
-        // Quitamos FLAG_NOT_FOCUSABLE para que pueda capturar gestos, pero mantenemos la transparencia
+        overlayContainer.visibility = View.VISIBLE
+        val params = overlayContainer.layoutParams as WindowManager.LayoutParams
         params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        windowManager.updateViewLayout(gestureOverlay, params)
+        windowManager.updateViewLayout(overlayContainer, params)
     }
 
     private fun hidePizarra() {
-        gestureOverlay.visibility = View.GONE
-        val params = gestureOverlay.layoutParams as WindowManager.LayoutParams
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        windowManager.updateViewLayout(gestureOverlay, params)
+        overlayContainer.visibility = View.GONE
+        val params = overlayContainer.layoutParams as WindowManager.LayoutParams
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        windowManager.updateViewLayout(overlayContainer, params)
     }
 
     override fun onGesturePerformed(overlay: GestureOverlayView?, gesture: Gesture?) {
@@ -230,7 +247,10 @@ class FloatingService : Service(), GestureOverlayView.OnGesturePerformedListener
             withContext(Dispatchers.Main) {
                 if (entry != null) {
                     Toast.makeText(this@FloatingService, "Ejecutando: $name", Toast.LENGTH_SHORT).show()
-                    HybridEngine.executeAction(this@FloatingService, entry.action, entry.isShellCommand)
+                    val result = HybridEngine.executeAction(this@FloatingService, entry.action, entry.isShellCommand)
+                    result.userMessage?.let { message ->
+                        Toast.makeText(this@FloatingService, message, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

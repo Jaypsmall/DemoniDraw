@@ -8,13 +8,16 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import com.jaylizapp.demonidraw.data.AppDatabase
 import com.jaylizapp.demonidraw.util.GestureManager
-import com.jaylizapp.demonidraw.util.ShellUtils
+import com.jaylizapp.demonidraw.util.HybridEngine
+import com.jaylizapp.demonidraw.util.GridOverlayView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Color
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.widget.FrameLayout
+import android.util.Log
 
 class DrawingActivity : ComponentActivity(), GestureOverlayView.OnGesturePerformedListener {
 
@@ -23,7 +26,16 @@ class DrawingActivity : ComponentActivity(), GestureOverlayView.OnGesturePerform
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Creamos la vista de la pizarra
+        val frameLayout = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(50, 0, 0, 0))
+        }
+
+        val gridOverlay = GridOverlayView(this)
+        frameLayout.addView(gridOverlay, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
         val overlay = GestureOverlayView(this).apply {
             gestureColor = Color.YELLOW
             uncertainGestureColor = Color.argb(100, 255, 255, 0)
@@ -31,11 +43,14 @@ class DrawingActivity : ComponentActivity(), GestureOverlayView.OnGesturePerform
             isEventsInterceptionEnabled = true
             orientation = GestureOverlayView.ORIENTATION_HORIZONTAL
             addOnGesturePerformedListener(this@DrawingActivity)
-            // Color de fondo muy ligero para que se note la pizarra pero se vea lo de atrás
-            setBackgroundColor(Color.argb(40, 0, 0, 0)) 
+            setBackgroundColor(Color.TRANSPARENT)
         }
         
-        // Detector para cerrar con doble clic
+        frameLayout.addView(overlay, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        
         val doubleTapDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 finish()
@@ -43,48 +58,46 @@ class DrawingActivity : ComponentActivity(), GestureOverlayView.OnGesturePerform
             }
         })
 
-        overlay.setOnTouchListener { _, event ->
+        frameLayout.setOnTouchListener { v, event ->
             doubleTapDetector.onTouchEvent(event)
-            false // Importante: false para que el dibujo siga funcionando
+            v.performClick()
+            false
         }
 
-        setContentView(overlay)
+        setContentView(frameLayout)
         gestureManager = GestureManager(this)
+        Toast.makeText(this, "Dibuja un gesto guardado para ejecutar su acción.", Toast.LENGTH_SHORT).show()
     }
 
     override fun onGesturePerformed(overlay: GestureOverlayView?, gesture: Gesture?) {
-        gesture?.let {
-            val gestureName = gestureManager.recognize(it)
-            if (gestureName != null) {
-                executeGestureAction(gestureName)
-            } else {
-                Toast.makeText(this, "Gesto no reconocido", Toast.LENGTH_SHORT).show()
-                // No cerramos inmediatamente aquí por si el usuario quiere intentar de nuevo
-                // Pero en este caso, cerraremos para no dejar la pantalla bloqueada
-                finish()
-            }
+        val gestureName = gesture?.let(gestureManager::recognize)
+        if (gestureName == null) {
+            Toast.makeText(this, "Gesto no reconocido", Toast.LENGTH_SHORT).show()
+            finish()
+            return
         }
+        executeGestureAction(gestureName)
     }
 
     private fun executeGestureAction(name: String) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(applicationContext)
-            val entry = db.gestureDao().getGestureByName(name)
-            
-            withContext(Dispatchers.Main) {
-                if (entry != null) {
-                    if (entry.isShellCommand) {
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            ShellUtils.executeCommand(entry.action)
-                        }
-                        Toast.makeText(this@DrawingActivity, "Ejecutando: $name", Toast.LENGTH_SHORT).show()
-                    } else {
-                        val launchIntent = packageManager.getLaunchIntentForPackage(entry.action)
-                        if (launchIntent != null) {
-                            startActivity(launchIntent)
-                        }
-                    }
+        lifecycleScope.launch {
+            try {
+                val entry = withContext(Dispatchers.IO) {
+                    AppDatabase.getDatabase(applicationContext).gestureDao().getGestureByName(name)
                 }
+                if (entry == null) {
+                    Toast.makeText(this@DrawingActivity, "No se encontró la acción de $name", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                Toast.makeText(this@DrawingActivity, "Ejecutando: $name", Toast.LENGTH_SHORT).show()
+                val result = HybridEngine.executeAction(this@DrawingActivity, entry.action, entry.isShellCommand)
+                result.userMessage?.let { message ->
+                    Toast.makeText(this@DrawingActivity, message, Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Log.e("DrawingActivity", "No se pudo ejecutar la acción de $name", e)
+                Toast.makeText(this@DrawingActivity, "No se pudo ejecutar: $name", Toast.LENGTH_SHORT).show()
+            } finally {
                 finish()
             }
         }

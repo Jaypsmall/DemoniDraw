@@ -21,25 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "demonidraw_database"
-                )
-                .addCallback(object : RoomDatabase.Callback() {
-                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                                INSTANCE?.let { database ->
-                                    val dao = database.gestureDao()
-                                    dao.insertGesture(GestureEntry(name = "CÁMARA", action = "com.android.camera", isShellCommand = false))
-                                    dao.insertGesture(GestureEntry(name = "REBOOT", action = "reboot", isShellCommand = true))
-                                    dao.insertGesture(GestureEntry(name = "AJUSTES", action = "com.android.settings", isShellCommand = false))
-                                    dao.insertGesture(GestureEntry(name = "WHATSAPP", action = "com.whatsapp", isShellCommand = false))
-                                    dao.insertGesture(GestureEntry(name = "ROOT SHELL", action = "su", isShellCommand = true))
-                                }
-                            }
-                        }
-                    }
-                })
-                .build()
+                ).build()
                 INSTANCE = instance
                 instance
             }

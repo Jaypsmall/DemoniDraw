@@ -31,10 +31,11 @@ class GestureManager(private val context: Context) {
     }
 
     fun recognize(gesture: Gesture): String? {
+        gestureLibrary.load()
         val predictions = gestureLibrary.recognize(gesture)
         if (predictions.isNotEmpty()) {
             val bestMatch = predictions[0]
-            if (bestMatch.score > 1.0) { // Threshold for recognition
+            if (bestMatch.score > 0.1) { // Threshold for recognition (more forgiving)
                 return bestMatch.name
             }
         }

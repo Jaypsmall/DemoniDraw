@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,6 +62,9 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -98,6 +102,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -149,10 +154,31 @@ class MainActivity : ComponentActivity() {
                         isDarkMode, 
                         isEnglish,
                         onThemeToggle = { isDarkMode = !isDarkMode },
-                        onLanguageToggle = { isEnglish = !isEnglish }
+                        onLanguageToggle = { isEnglish = !isEnglish },
+                        onAccessibilityClick = { checkAndOpenAccessibility() }
                     )
                 }
             }
+        }
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val service = "$packageName/${com.jaylizapp.demonidraw.service.DemoniAccessibilityService::class.java.canonicalName}"
+        val enabled = Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
+        if (enabled == 1) {
+            val settingValue = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            return settingValue?.contains(service) == true
+        }
+        return false
+    }
+
+    private fun checkAndOpenAccessibility() {
+        if (!isAccessibilityEnabled()) {
+            Toast.makeText(this, "Activa DemoniDraw Accessibility", Toast.LENGTH_LONG).show()
+            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            startActivity(intent)
+        } else {
+            Toast.makeText(this, "¡Accesibilidad ya está activa! 😈", Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -235,7 +261,8 @@ fun MainScreen(
     isDarkMode: Boolean, 
     isEnglish: Boolean,
     onThemeToggle: () -> Unit,
-    onLanguageToggle: () -> Unit
+    onLanguageToggle: () -> Unit,
+    onAccessibilityClick: () -> Unit
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -247,6 +274,7 @@ fun MainScreen(
     var showStorageDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showPortalScreen by remember { mutableStateOf(false) }
+    var gestureToPreview by remember { mutableStateOf<Pair<Gesture, String>?>(null) }
 
     var titleTapCount by remember { mutableStateOf(0) }
     var lastTapTime by remember { mutableStateOf(0L) }
@@ -333,6 +361,10 @@ fun MainScreen(
                     },
                     onHelpClick = {
                         showHelpDialog = true
+                        scope.launch { drawerState.close() }
+                    },
+                    onAccessibilityClick = {
+                        onAccessibilityClick()
                         scope.launch { drawerState.close() }
                     }
                 )
@@ -546,6 +578,7 @@ fun MainScreen(
                                 val gestureManager = GestureManager(context)
                                 gestureManager.addGesture(name, predefinedGesture)
                                 Toast.makeText(context, if (isEnglish) "Gesture pre-configured!" else "Gesto pre-configurado!", Toast.LENGTH_SHORT).show()
+                                gestureToPreview = predefinedGesture to name
                             } else {
                                 val intent = Intent(context, AddGestureActivity::class.java).apply {
                                     putExtra("GESTURE_NAME", name)
@@ -555,6 +588,14 @@ fun MainScreen(
                         },
                         isDarkMode = isDarkMode,
                         isEnglish = isEnglish
+                    )
+                }
+
+                if (gestureToPreview != null) {
+                    GesturePreviewDialog(
+                        gesture = gestureToPreview!!.first,
+                        gestureName = gestureToPreview!!.second,
+                        onDismiss = { gestureToPreview = null }
                     )
                 }
 
@@ -661,7 +702,8 @@ fun DrawerContent(
     onStorageClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
-    onHelpClick: () -> Unit
+    onHelpClick: () -> Unit,
+    onAccessibilityClick: () -> Unit
 ) {
     val scrollState = rememberScrollState()
 
@@ -683,6 +725,8 @@ fun DrawerContent(
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
         )
         
+        DrawerItem(label = if (isEnglish) "Accessibility" else "Accesibilidad", icon = Icons.Default.ElectricBolt, onClick = onAccessibilityClick)
+        Spacer(modifier = Modifier.height(16.dp))
         DrawerItem(label = if (isEnglish) "Settings" else "Ajustes", icon = Icons.Default.Settings)
         Spacer(modifier = Modifier.height(16.dp))
         DrawerItem(label = if (isEnglish) "Languages" else "Idiomas", icon = Icons.Default.Language, onClick = onLanguageToggle)
@@ -703,7 +747,7 @@ fun DrawerContent(
         ) {
             val footerColor = if (isDarkMode) AshGrey else Color.DarkGray
             Text(
-                text = "DemoniDraw v1.0.3",
+                text = "DemoniDraw v1.0.4",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold, 
                 color = footerColor
@@ -917,52 +961,182 @@ fun AddGestureDialog(onDismiss: () -> Unit, onConfirm: (String, String, Boolean,
     var action by remember { mutableStateOf("") }
     var isShell by remember { mutableStateOf(false) }
     var selectedPredefinedGesture by remember { mutableStateOf<Gesture?>(null) }
+    var selectedShapeName by remember { mutableStateOf<String?>(null) }
+    var selectedPresetLabel by remember { mutableStateOf<String?>(null) }
+    var showShapeMenu by remember { mutableStateOf(false) }
+    var showActionMenu by remember { mutableStateOf(false) }
     
     val dialogBg = if (isDarkMode) Obsidian else Color.White
     val textColor = if (isDarkMode) Color.White else AbyssBlack
 
-    val predefinedShapes = listOf(
-        Triple(Icons.Default.CropSquare, "Square", ShapeUtils.createSquare()),
-        Triple(Icons.Default.RadioButtonUnchecked, "Circle", ShapeUtils.createCircle()),
-        Triple(Icons.Default.ChangeHistory, "Triangle", ShapeUtils.createTriangle()),
-        Triple(Icons.Default.Done, "V-Shape", ShapeUtils.createVShape()),
-        Triple(Icons.Default.ElectricBolt, "Z-Shape", ShapeUtils.createZShape())
+    data class ShapeModel(val symbol: String, val name: String, val gesture: Gesture)
+    val predefinedShapes = remember { listOf(
+        ShapeModel("🔲", "Cuadrado", ShapeUtils.createSquare()),
+        ShapeModel("⭕", "Círculo", ShapeUtils.createCircle()),
+        ShapeModel("🔺", "Triángulo", ShapeUtils.createTriangle()),
+        ShapeModel("📐", "V-Shape", ShapeUtils.createVShape()),
+        ShapeModel("⚡", "Z-Shape", ShapeUtils.createZShape()),
+        ShapeModel("1️⃣", "Número 1", ShapeUtils.createNum1()),
+        ShapeModel("2️⃣", "Número 2", ShapeUtils.createNum2()),
+        ShapeModel("3️⃣", "Número 3", ShapeUtils.createNum3()),
+        ShapeModel("6️⃣", "Número 6", ShapeUtils.createNum6()),
+        ShapeModel("7️⃣", "Número 7", ShapeUtils.createNum7()),
+        ShapeModel("🔤", "Letra C", ShapeUtils.createLetterC()),
+        ShapeModel("✌️", "Letra V", ShapeUtils.createLetterV()),
+        ShapeModel("🔤", "Letra W", ShapeUtils.createLetterW()),
+        ShapeModel("🌀", "Espiral", ShapeUtils.createSpiral())
+    )
+    }
+
+    data class PresetActionItem(val icon: String, val label: String, val cmd: String, val shell: Boolean)
+    val presetActions = listOf(
+        PresetActionItem("📸", "Abrir Cámara", "android.media.action.STILL_IMAGE_CAMERA", false),
+        PresetActionItem("⚙️", "Ajustes del Sistema", "com.android.settings", false),
+        PresetActionItem("📱", "Ajustes de Aplicaciones", "android.settings.APPLICATION_SETTINGS", false),
+        PresetActionItem("📶", "Ajustes Wi-Fi / Red", "android.settings.WIFI_SETTINGS", false),
+        PresetActionItem("🔋", "Ajustes de Batería", "android.settings.BATTERY_SAVER_SETTINGS", false),
+        PresetActionItem("🔄", "Reiniciar Sistema (reboot)", "reboot", true),
+        PresetActionItem("⚡", "Apagar Dispositivo", "reboot -p", true),
+        PresetActionItem("💬", "Abrir WhatsApp", "com.whatsapp", false),
+        PresetActionItem("🎵", "Reproductor de Música", "android.intent.category.APP_MUSIC", false),
+        PresetActionItem("⚡", "Shell Root (su)", "su", true)
+    )
+
+    val shapeInstructions = mapOf(
+        "Cuadrado" to "💡 Trazo: Dibuja un rectángulo o cuadrado cerrado de un solo trazo.",
+        "Círculo" to "💡 Trazo: Dibuja un círculo completo sin levantar el dedo.",
+        "Triángulo" to "💡 Trazo: Dibuja 3 líneas unidas formando una punta superior.",
+        "V-Shape" to "💡 Trazo: Dibuja una letra V bajando y subiendo hacia la derecha.",
+        "Z-Shape" to "💡 Trazo: Dibuja una letra Z de izquierda a derecha.",
+        "Número 1" to "💡 Trazo: Diagonal pequeña arriba y línea vertical recta hacia abajo.",
+        "Número 2" to "💡 Trazo: Arco superior, diagonal abajo a la izquierda y línea horizontal.",
+        "Número 3" to "💡 Trazo: Dos curvas hacia la derecha unidas en el centro.",
+        "Número 6" to "💡 Trazo: Curva hacia abajo y bucle cerrado en la parte inferior.",
+        "Número 7" to "💡 Trazo: Línea horizontal arriba y trazo diagonal hacia abajo a la izquierda.",
+        "Letra C" to "💡 Trazo: Semicírculo abierto hacia la derecha.",
+        "Letra W" to "💡 Trazo: Baja, sube, baja y sube formando una W.",
+        "Espiral" to "💡 Trazo: Dibuja un bucle en espiral desde el centro hacia afuera."
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = dialogBg,
-        title = { Text(if (isEnglish) "Add Gesture Entry" else "Añadir Entrada de Gesto", color = textColor) },
+        title = { Text(if (isEnglish) "Add Gesture Entry" else "Añadir Entrada de Gesto ✍️", color = textColor) },
         text = {
-            Column {
-                Text(if (isEnglish) "Select a shape (Optional):" else "Selecciona una figura (Opcional):", color = textColor, style = MaterialTheme.typography.labelMedium)
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    modifier = Modifier.fillMaxWidth().height(60.dp)
-                ) {
-                    gridItems(predefinedShapes) { (icon, shapeName, gesture) ->
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .padding(4.dp)
-                                .background(if (selectedPredefinedGesture == gesture) HellRed.copy(0.3f) else HellRed.copy(0.1f), CircleShape)
-                                .clickable { 
-                                    selectedPredefinedGesture = gesture
-                                    if (name.isEmpty()) name = shapeName
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, null, tint = HellRed, modifier = Modifier.size(24.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(if (isEnglish) "1. Select Shape (Optional):" else "1. Selecciona Figura / Gesto:", color = textColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                
+                // Dropdown for Shape Selection
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showShapeMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (isDarkMode) AbyssBlack else Color.White),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, HellRed.copy(0.5f))
+                    ) {
+                        Text(
+                            text = selectedShapeName?.let { name -> 
+                                val model = predefinedShapes.find { it.name == name }
+                                model?.let { "${it.symbol} ${it.name}" } ?: name
+                            } ?: "📐 Desplegar figuras y gestos...",
+                            color = textColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showShapeMenu,
+                        onDismissRequest = { showShapeMenu = false },
+                        modifier = Modifier.fillMaxWidth(0.85f).heightIn(max = 280.dp)
+                    ) {
+                        predefinedShapes.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text("${item.symbol} ${item.name}", color = textColor, fontWeight = FontWeight.Bold) },
+                                onClick = {
+                                    selectedPredefinedGesture = item.gesture
+                                    selectedShapeName = item.name
+                                    if (name.isEmpty()) name = item.name
+                                    showShapeMenu = false
+                                }
+                            )
                         }
                     }
                 }
+
+                selectedShapeName?.let { sn ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "✓ Gesto seleccionado: $sn",
+                        fontSize = 11.sp,
+                        color = BrimstoneYellow,
+                        fontWeight = FontWeight.Bold
+                    )
+                    shapeInstructions[sn]?.let { instruction ->
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = instruction,
+                            fontSize = 10.sp,
+                            color = AshGrey,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        )
+                    }
+                }
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(if (isEnglish) "2. Select Action from Menu:" else "2. Selecciona Acción del Menú Desplegable:", color = textColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showActionMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (isDarkMode) AbyssBlack else Color.White),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, HellRed.copy(0.5f))
+                    ) {
+                        Text(
+                            text = selectedPresetLabel ?: "📂 Desplegar acciones rápidas...",
+                            color = textColor,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showActionMenu,
+                        onDismissRequest = { showActionMenu = false },
+                        modifier = Modifier.fillMaxWidth(0.85f)
+                    ) {
+                        presetActions.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text(item.label, color = textColor, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Text(item.icon, fontSize = 16.sp) },
+                                onClick = {
+                                    action = item.cmd
+                                    isShell = item.shell
+                                    selectedPresetLabel = "${item.icon} ${item.label}"
+                                    if (name.isEmpty()) {
+                                        name = item.label
+                                    }
+                                    showActionMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 TextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text("Nombre del Gesto / Trigger") },
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -974,7 +1148,7 @@ fun AddGestureDialog(onDismiss: () -> Unit, onConfirm: (String, String, Boolean,
                 TextField(
                     value = action,
                     onValueChange = { action = it },
-                    label = { Text("Action (Command/Package)") },
+                    label = { Text("Acción (Comando Shell o Paquete)") },
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -982,13 +1156,14 @@ fun AddGestureDialog(onDismiss: () -> Unit, onConfirm: (String, String, Boolean,
                         unfocusedTextColor = textColor
                     )
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = isShell,
                         onCheckedChange = { isShell = it },
                         colors = CheckboxDefaults.colors(checkedColor = HellRed)
                     )
-                    Text(if (isEnglish) "Is ROOT/Shell command?" else "¿Es comando ROOT/Shell?", color = textColor)
+                    Text(if (isEnglish) "Is ROOT/Shell command?" else "¿Es comando ROOT/Shell?", color = textColor, fontSize = 13.sp)
                 }
             }
         },
@@ -1228,6 +1403,71 @@ fun HelpDialog(onDismiss: () -> Unit, isEnglish: Boolean) {
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(if (isEnglish) "GOT IT" else "ENTENDIDO", color = HellRed, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+fun GesturePreviewDialog(gesture: Gesture, gestureName: String, onDismiss: () -> Unit) {
+    val bitmap = remember(gesture) {
+        gesture.toBitmap(400, 400, 30, android.graphics.Color.YELLOW)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Obsidian,
+        title = {
+            Text(
+                text = "💡 Así debes dibujar: $gestureName",
+                color = BrimstoneYellow,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Memoriza el trazo y sentido del dibujo:",
+                    color = SoulWhite,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    modifier = Modifier
+                        .size(220.dp)
+                        .border(2.dp, HellRed, RoundedCornerShape(16.dp)),
+                    color = Color.Black,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        androidx.compose.foundation.Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Gesture Preview",
+                            modifier = Modifier.size(200.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Haz este mismo trazo en la Pizarra Directa o Flotante para activar el comando.",
+                    color = AshGrey,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = HellRed),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("¡Entendido! 😈", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     )
