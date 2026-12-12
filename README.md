@@ -5,6 +5,9 @@
 <a href="https://github.com/Jaypsmall/DemoniDraw/releases/download/root/DemoniDraw_v1.0.3.apk">
     <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.3_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
+<a href="https://github.com/Jaypsmall/DemoniDraw/releases/download/root/DemoniDraw_v1.0.666.apk">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.666_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  </a>
 
 ---
 
