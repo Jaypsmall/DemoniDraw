@@ -574,7 +574,50 @@ img {
   border-radius: 10px;
 }
 
+/*
+
 /* =========================================================
+   FEATURE SCREENSHOTS (GROUPED BY FEATURE)
+========================================================= */
+.feature-shots {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 10px;
+}
+
+.feature-shot-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.feature-shot-item:hover {
+  border-color: var(--accent-red);
+  transform: translateY(-2px);
+}
+
+.feature-shot-item img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 7px;
+}
+
+.feature-shot-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+  letter-spacing: 0.4px;
+}
+ =========================================================
    FEATURES GRID
 ========================================================= */
 .feature-grid {
