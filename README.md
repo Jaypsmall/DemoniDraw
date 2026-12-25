@@ -1,6 +1,6 @@
 # 😈 DemoniDraw (v1.0.666) ![Android](https://img.shields.io/badge/Android-181717?style=flat&logo=android&logoColor=green) ![Kotlin](https://img.shields.io/badge/Kotlin-181717?style=flat&logo=kotlin&logoColor=C81AEE) <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/kotlin/kotlin-original.svg" height="25" alt="Kotlin" /><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/android/android-original.svg" height="25" alt="Android" />
 
-[![Android](https://img.shields.io/badge/Android-Kotlin-181717?style=flat&logo=android&logoColor=00FF66)](https://developer.android.com/)
+[![Android](https://img.shields.io/badge/Android-Kotlin-181717?style=flat&logo=android&logoColor=green)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-181717?style=flat&logo=kotlin&logoColor=C81AEE)](https://kotlinlang.org/)
 [![Status](https://img.shields.io/badge/Release-v1.0.666-181717?style=flat&logo=github&logoColor=yellow)](https://github.com/Jaypsmall/DemoniDraw/releases/download/root/DemoniDraw_v1.0.666.apk)
 [![Ads](https://img.shields.io/badge/Ads-None-181717?style=flat)](#)
@@ -8,17 +8,17 @@
 **😈 DemoniDraw** APK es un potente motor de automatización de gestos táctiles y figuras preconfiguradas para dispositivos Android rooteados. Utilizando un servicio flotante de baja latencia, la aplicación permite elegir formas o números listos para usar o dibujar trazos a mano alzada en cualquier parte de la pantalla ("Disparadores visuales") para ejecutar al instante macros, scripts de consola, controles de procesos, acciones rápidas e inyecciones de eventos táctiles de bajo nivel.
 
   <a href="https://github.com/Jaypsmall/DemoniDraw/releases/download/root/DemoniDraw_v1.0.3.apk">
-    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.3_APK-181717?style=flat&logo=android&logoColor=00FF66" alt="Descargar APK v1.0.3">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.3_APK-181717?style=flat&logo=android&logoColor=green" alt="Descargar APK v1.0.3">
   </a>
   <a href="https://github.com/Jaypsmall/DemoniDraw/releases/download/root/DemoniDraw_v1.0.666.apk">
-    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.666_APK-181717?style=flat&logo=android&logoColor=00FF66" alt="Descargar APK v1.0.666">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONIDRAW_v1.0.666_APK-181717?style=flat&logo=android&logoColor=green" alt="Descargar APK v1.0.666">
   </a>
 <p>
   <a href="https://github.com/Jaypsmall/DemoniDraw/issues/new">
     <img src="https://img.shields.io/badge/🐛_Reportar_fallo_/_Sugerir-1F2937?style=flat&logo=github&logoColor=yellow" alt="Reportar fallo o sugerir">
   </a>
   <a href="https://github.com/Jaypsmall/DemoniDraw/discussions">
-    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
+    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=green" alt="Discussions">
   </a>
 </p>
 
